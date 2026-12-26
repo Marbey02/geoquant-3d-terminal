@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>GeoQuant 3D Terminal | Maritime Energy Risk & Pricing Engine</title>
+<style>
+  :root{
+    --bg:#05070b; --panel:rgba(11,16,24,.88); --card:rgba(18,25,38,.92);
+    --border:#1f2b3e; --amber:#ff9f1c; --cyan:#00d4ff; --green:#00e676;
+    --red:#ff3b5c; --text:#e6edf3; --muted:#8b949e;
+    --mono:'Consolas','Monaco','Courier New',monospace;
+    --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:var(--sans);min-height:100vh;display:flex;flex-direction:column;overflow-x:hidden}
+  header{background:rgba(5,7,11,.96);border-bottom:1px solid var(--amber);padding:10px 18px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;z-index:20}
+  .brand{display:flex;align-items:center;gap:10px;font-family:var(--mono)}
+  .badge{background:var(--amber);color:#000;font-weight:800;padding:3px 8px;font-size:12px;letter-spacing:1px;border-radius:2px}
+  .brand h1{font-size:15px;letter-spacing:.5px}
+  .tickers{display:flex;gap:16px;font-family:var(--mono);font-size:12px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+  .up{color:var(--green)} .down{color:var(--red)} .cyan{color:var(--cyan)} .amber{color:var(--amber)}
+  .workspace{display:grid;grid-template-columns:1.35fr 1fr;gap:12px;padding:12px;flex:1}
+  @media(max-width:1050px){.workspace{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:4px;display:flex;flex-direction:column;overflow:hidden;backdrop-filter:blur(8px)}
+  .panel-head{background:rgba(8,12,18,.95);border-bottom:1px solid var(--border);padding:7px 12px;font-family:var(--mono);font-size:11px;color:var(--amber);display:flex;justify-content:space-between;align-items:center;letter-spacing:.7px;gap:8px;flex-wrap:wrap}
+  #globe-wrap{position:relative;width:100%;height:450px;background:radial-gradient(circle at center,#0b1628 0%,#04060a 100%);cursor:grab;overflow:hidden}
+  #globe-wrap:active{cursor:grabbing}
+  #globeCanvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .globe-hud-top{position:absolute;top:10px;left:10px;z-index:10;display:flex;gap:6px;flex-wrap:wrap}
+  .hud-btn{background:rgba(10,15,24,.85);border:1px solid var(--border);color:var(--text);font-family:var(--mono);font-size:11px;padding:5px 9px;border-radius:3px;cursor:pointer;transition:.15s}
+  .hud-btn:hover,.hud-btn.active{border-color:var(--cyan);color:var(--cyan);box-shadow:0 0 10px rgba(0,212,255,.25)}
+  .globe-legend{position:absolute;bottom:10px;left:10px;z-index:10;background:rgba(8,12,18,.85);border:1px solid var(--border);padding:8px 10px;border-radius:3px;font-family:var(--mono);font-size:10.5px;line-height:1.6}
+  .log-box{padding:9px 12px;font-family:var(--mono);font-size:11px;background:#06090f;border-top:1px solid var(--border);height:135px;overflow-y:auto;line-height:1.5}
+  .right-body{padding:12px;display:flex;flex-direction:column;gap:10px;overflow-y:auto}
+  .box{background:var(--card);border:1px solid var(--border);padding:9px 11px;border-radius:4px}
+  .box label{display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:11.5px;color:var(--muted);margin-bottom:5px;font-variant-numeric:tabular-nums;gap:8px}
+  select,input[type="range"]{width:100%;cursor:pointer}
+  select{background:#080c14;color:var(--text);border:1px solid var(--border);padding:6px;font-family:var(--mono);font-size:11.5px;border-radius:3px}
+  input[type="range"]{accent-color:var(--amber)}
+  .presets{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+  .presets button{background:#0b1019;border:1px solid var(--border);color:var(--text);padding:6px 4px;font-family:var(--mono);font-size:10px;cursor:pointer;border-radius:3px;transition:.15s}
+  .presets button:hover{border-color:var(--amber);color:var(--amber)}
+  .kpi-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+  .kpi{background:var(--card);border:1px solid var(--border);padding:8px 10px;border-radius:4px;font-family:var(--mono);font-variant-numeric:tabular-nums}
+  .kpi-t{font-size:10px;color:var(--muted)} .kpi-v{font-size:16px;font-weight:bold;margin:2px 0} .kpi-s{font-size:10.5px;color:var(--muted)}
+  .formula-box{background:#080c14;border:1px dashed var(--border);padding:8px 10px;font-family:var(--mono);font-size:11px;color:var(--cyan);line-height:1.6;font-variant-numeric:tabular-nums}
+  .chart-box{background:var(--card);border:1px solid var(--border);padding:8px;border-radius:4px;height:175px;position:relative}
+  #fwdChart{width:100%;height:100%;display:block}
+  footer{background:#05070b;border-top:1px solid var(--border);padding:7px 18px;font-family:var(--mono);font-size:10.5px;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span class="badge">GEOQUANT 3D</span>
+    <h1>MARITIME ENERGY RISK &amp; PRICING TERMINAL</h1>
+  </div>
+  <div class="tickers">
+    <div>BRENT: <strong id="t-brent" class="cyan">$78.50</strong></div>
+    <div>WTI: <strong id="t-wti" class="cyan">$74.20</strong></div>
+    <div>NAT GAS: <strong id="t-gas" class="cyan">$3.15</strong></div>
+    <div>TANKERS: <strong id="t-tankers" class="amber">247</strong></div>
+    <div>SHOCK INDEX: <strong id="t-risk" class="up">LOW (0/100)</strong></div>
+  </div>
+</header>
+
+<div class="workspace">
+  <div class="panel">
+    <div class="panel-head">
+      <span>[3D-GLOBE] CHOKEPOINTS • HUBS • FIELDS • ARCS</span>
+      <span class="cyan">DRAG • SCROLL • CLICK</span>
+    </div>
+    <div id="globe-wrap">
+      <canvas id="globeCanvas"></canvas>
+      <div class="globe-hud-top">
+        <button class="hud-btn active" id="btn-rot">AUTO-ROTATE: ON</button>
+        <button class="hud-btn" data-cp="hormuz">HORMUZ</button>
+        <button class="hud-btn" data-cp="malacca">MALACCA</button>
+        <button class="hud-btn" data-cp="suez">SUEZ</button>
+        <button class="hud-btn" data-cp="babelmandeb">RED SEA</button>
+        <button class="hud-btn" data-cp="panama">PANAMA</button>
+      </div>
+      <div class="globe-legend">
+        <div><span class="amber">●</span> Chokepoint Beacon</div>
+        <div><span class="amber">◉</span> Major Oil Field / Basin</div>
+        <div><span class="cyan">◆</span> Trading Hub / Port</div>
+        <div><span class="cyan">━</span> Active Tanker Arc</div>
+        <div><span class="down">━</span> Disrupted Flow</div>
+      </div>
+    </div>
+    <div class="panel-head" style="border-top:1px solid var(--border);border-bottom:none">
+      <span>[AIS-STREAM] LIVE QUANT TELEMETRY LOG</span>
+      <span>SHORT-RUN ELASTICITY |ε| = 0.15</span>
+    </div>
+    <div class="log-box" id="log-box"></div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <span>[Q-ENGINE] SUPPLY SHOCK &amp; PORTFOLIO HEDGE SIMULATOR</span>
+      <span>EIA-CALIBRATED</span>
+    </div>
+    <div class="right-body">
+      <div class="box">
+        <label>ACTIVE MARITIME CHOKEPOINT <strong id="lbl-share" class="cyan">21.0% GLOBAL OIL</strong></label>
+        <select id="sel-cp">
+          <option value="hormuz">Strait of Hormuz (21.0% / 21.0 mb/d)</option>
+          <option value="malacca">Strait of Malacca (16.0% / 16.0 mb/d)</option>
+          <option value="suez">Suez Canal &amp; SUMED (9.2% / 9.2 mb/d)</option>
+          <option value="babelmandeb">Bab-el-Mandeb Strait (8.8% / 8.8 mb/d)</option>
+          <option value="panama">Panama Canal (2.5% / 2.5 mb/d)</option>
+        </select>
+      </div>
+      <div class="box">
+        <label>TRANSIT CAPACITY DISRUPTION (Δc) <strong id="lbl-drop" class="amber">20%</strong></label>
+        <input type="range" id="sl-drop" min="0" max="85" value="20" />
+      </div>
+      <div class="box">
+        <label>TANKER REROUTING DELAY (t) <strong id="lbl-delay" class="amber">5 DAYS</strong></label>
+        <input type="range" id="sl-delay" min="0" max="30" value="5" />
+      </div>
+      <div class="box">
+        <label>STRATEGIC RESERVE (SPR) RELEASE <strong id="lbl-spr" class="up">0.0 mb/d</strong></label>
+        <input type="range" id="sl-spr" min="0" max="3" step="0.1" value="0" />
+      </div>
+      <div class="box">
+        <label>MULTI-SHOCK CASCADE (σ × 1.35) <input type="checkbox" id="chk-multi" style="width:auto;accent-color:var(--amber)" /></label>
+      </div>
+      <div class="box">
+        <label>SCENARIO PRESETS</label>
+        <div class="presets">
+          <button data-preset="baseline">BASELINE</button>
+          <button data-preset="storm">SEVERE STORM</button>
+          <button data-preset="suez">RED SEA/SUEZ</button>
+          <button data-preset="hormuz">HORMUZ</button>
+        </div>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi"><div class="kpi-t">NET DEFICIT (ΔQ)</div><div class="kpi-v amber" id="kpi-dq">0.00</div><div class="kpi-s">mb/d</div></div>
+        <div class="kpi"><div class="kpi-t">BUFFER DECAY γ(t)</div><div class="kpi-v cyan" id="kpi-gamma">1.000</div><div class="kpi-s">multiplier</div></div>
+        <div class="kpi"><div class="kpi-t">PRICE SHOCK (ΔP/P₀)</div><div class="kpi-v up" id="kpi-dp">+0.00%</div><div class="kpi-s">elasticity adj.</div></div>
+        <div class="kpi"><div class="kpi-t">95% 1D VaR ($100k)</div><div class="kpi-v down" id="kpi-var">$0</div><div class="kpi-s">portfolio risk</div></div>
+      </div>
+      <div class="formula-box" id="formula-box">
+        ΔQ_net = max(0, Q_i·Δc − Q_SPR) = <span id="f-dq">0.00</span><br>
+        s_eff = ΔQ_net / 100 = <span id="f-seff">0.0000</span><br>
+        γ(t) = 1 + 0.18·ln(1+t) = <span id="f-gamma">1.000</span><br>
+        ΔP/P₀ = (s_eff / 0.15) · γ(t) = <span id="f-dp">0.00%</span>
+      </div>
+      <div class="chart-box"><canvas id="fwdChart"></canvas></div>
+      <div class="box" style="border-color:var(--amber)">
+        <label style="color:var(--amber)">PORTFOLIO HEDGE P&amp;L ($100,000)</label>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px;font-family:var(--mono);font-size:11px">
+          <div><span style="color:var(--muted);font-size:10px">Spot Long:</span> <strong id="h-spot" class="up">$0</strong></div>
+          <div><span style="color:var(--muted);font-size:10px">Futures (Δ=0.85):</span> <strong id="h-fut" class="down">$0</strong></div>
+          <div><span style="color:var(--muted);font-size:10px">Net Exposure:</span> <strong id="h-net">$57,500</strong></div>
+          <div><span style="color:var(--muted);font-size:10px">Total P&amp;L:</span> <strong id="h-pnl" class="up" style="font-size:14px">$0</strong></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <span>DISCLAIMER: Educational &amp; experimental quantitative simulation using stylized EIA-calibrated telemetry.</span>
+  <span>Built with AI assistance for Global FinTech Innovation Challenge 2026. Not financial advice.</span>
+</footer>
+
+<script>
+/* ================= DATA ================= */
+const CP = {
+  hormuz:{name:"Strait of Hormuz",lat:26.56,lng:56.25,share:.210,flow:21.0},
+  malacca:{name:"Strait of Malacca",lat:2.50,lng:101.50,share:.160,flow:16.0},
+  suez:{name:"Suez / SUMED",lat:30.58,lng:32.26,share:.092,flow:9.2},
+  babelmandeb:{name:"Bab-el-Mandeb",lat:12.58,lng:43.33,share:.088,flow:8.8},
+  panama:{name:"Panama Canal",lat:9.10,lng:-79.69,share:.025,flow:2.5}
+};
+
+const ARCS = [
+  {s:[26,56],e:[51.9,4.5],cp:"suez"},
+  {s:[26,56],e:[35.68,139.69],cp:"malacca"},
+  {s:[29.76,-95.37],e:[1.35,103.82],cp:"panama"},
+  {s:[26,56],e:[19,72.8],cp:"babelmandeb"},
+  {s:[29.76,-95.37],e:[51.9,4.5],cp:null}
+];
+
+const PRESETS = {
+  baseline:{cp:"hormuz",drop:0,delay:0,spr:0,multi:false},
+  storm:{cp:"babelmandeb",drop:25,delay:6,spr:.4,multi:false},
+  suez:{cp:"suez",drop:55,delay:14,spr:1.2,multi:true},
+  hormuz:{cp:"hormuz",drop:80,delay:24,spr:2.5,multi:true}
+};
+
+const state = {cp:"hormuz",drop:20,delay:5,spr:0,multi:false,
+  baseBrent:78.5,baseWti:74.2,baseGas:3.15,elasticity:.15};
+
+/* ---- embedded coarse coastlines ---- */
+const LAND = [
+  [[35,-6],[37,10],[33,20],[31,32],[22,37],[12,44],[2,41],[-12,40],[-25,35],[-34,18],[-30,17],[-15,12],[-5,9],[0,6],[5,-5],[10,-15],[15,-17],[22,-16],[28,-10],[33,-8],[35,-6]],
+  [[40,-9],[48,-5],[55,8],[60,25],[68,60],[72,110],[68,160],[60,170],[52,160],[45,140],[38,125],[30,122],[22,114],[15,108],[8,100],[5,98],[10,92],[15,80],[8,77],[18,72],[24,68],[25,60],[28,56],[25,52],[30,48],[35,42],[30,35],[28,33],[30,25],[35,10],[38,0],[43,-5],[40,-9]],
+  [[70,-160],[72,-140],[70,-110],[68,-90],[60,-80],[52,-65],[45,-65],[40,-75],[32,-80],[25,-82],[25,-98],[20,-105],[15,-95],[12,-87],[8,-78],[15,-100],[20,-106],[23,-110],[30,-115],[35,-120],[42,-124],[48,-125],[55,-132],[60,-142],[65,-162],[70,-160]],
+  [[10,-72],[5,-52],[0,-50],[-8,-35],[-15,-39],[-23,-42],[-30,-50],[-40,-62],[-50,-68],[-55,-68],[-52,-74],[-42,-73],[-30,-72],[-20,-70],[-10,-78],[-3,-80],[2,-78],[8,-77],[10,-72]],
+  [[-12,130],[-15,125],[-22,114],[-32,115],[-35,138],[-38,145],[-30,153],[-20,148],[-15,145],[-12,136],[-12,130]],
+  [[78,-40],[82,-30],[78,-20],[72,-22],[68,-30],[62,-48],[65,-55],[72,-55],[78,-62],[78,-40]],
+  [[-12,49],[-16,50],[-22,47],[-25,46],[-22,44],[-16,44],[-12,49]],
+  [[-70,-180],[-72,-120],[-70,-60],[-72,0],[-70,60],[-72,120],[-70,180],[-85,180],[-85,-180]]
+];
+
+/* ---- NEW: major oil trading hubs (cyan diamonds) ---- */
+const HUBS = [
+  {name:"Rotterdam", lat:51.9, lng:4.5},
+  {name:"Singapore", lat:1.35, lng:103.82},
+  {name:"Houston", lat:29.76, lng:-95.37},
+  {name:"Fujairah", lat:25.12, lng:56.35},
+  {name:"Cushing OK", lat:35.98, lng:-97.05},
+  {name:"Suez Terminal", lat:29.97, lng:32.55},
+  {name:"Tokyo Bay", lat:35.68, lng:139.69},
+  {name:"Shanghai", lat:31.23, lng:121.47},
+  {name:"Los Angeles", lat:33.94, lng:-118.41},
+  {name:"London (ICE)", lat:51.51, lng:-0.13},
+  {name:"Antwerp", lat:51.22, lng:4.40},
+  {name:"Yokohama", lat:35.44, lng:139.64}
+];
+
+/* ---- NEW: major oil fields / basins (amber pulsing) ---- */
+const FIELDS = [
+  {name:"Ghawar (SA)", lat:25.5, lng:49.5, size:1.0},
+  {name:"Orinoco Belt", lat:8.5, lng:-63.5, size:0.9},
+  {name:"W. Siberia", lat:61.0, lng:73.0, size:0.95},
+  {name:"North Sea", lat:58.5, lng:2.0, size:0.7},
+  {name:"Niger Delta", lat:5.0, lng:6.5, size:0.75},
+  {name:"Oil Sands", lat:57.0, lng:-111.5, size:0.85},
+  {name:"Permian Basin", lat:31.5, lng:-102.5, size:0.8},
+  {name:"Tengiz (KZ)", lat:46.5, lng:52.5, size:0.6}
+];
+
+/* ---- NEW: ocean labels ---- */
+const OCEANS = [
+  {name:"ATLANTIC", lat:15, lng:-30},
+  {name:"PACIFIC", lat:5, lng:-150},
+  {name:"INDIAN OCEAN", lat:-15, lng:70},
+  {name:"ARCTIC", lat:78, lng:0},
+  {name:"SOUTHERN", lat:-60, lng:0}
+];
+
+/* ---- NEW: shipping lanes (dashed) ---- */
+const LANES = [
+  [[25,55],[25,35],[30,32],[35,15],[40,5],[45,-5],[50,0],[51.9,4.5]],
+  [[25,55],[15,65],[5,75],[0,90],[5,100],[10,105],[20,115],[30,125],[35.68,139.69]],
+  [[29.76,-95.37],[25,-85],[15,-82],[10,-80],[9.1,-79.69],[5,-82],[0,-90],[-10,-110],[-20,-140],[-30,-170],[-33.94,-151.2]]
+];
+
+/* ================= 3D MATH ================= */
+const wrap=document.getElementById('globe-wrap'), cv=document.getElementById('globeCanvas'), cx=cv.getContext('2d');
+let W=0,H=0,R=0,cx0=0,cy0=0,Rz=0;
+let lon0=20, lat0=-18, zoom=1, autoRot=true, dragging=false, px=0,py=0, tAnim=0;
+const D=Math.PI/180;
+
+function resize(){
+  const dpr=Math.min(window.devicePixelRatio||1,2);
+  W=wrap.clientWidth; H=wrap.clientHeight;
+  cv.width=W*dpr; cv.height=H*dpr; cx.setTransform(dpr,0,0,dpr,0,0);
+  R=Math.min(W,H)*0.40; cx0=W/2; cy0=H/2; Rz=R*zoom;
+}
+window.addEventListener('resize',()=>{resize();drawChart();});
+
+let _cA=1,_sA=0,_cP=1,_sP=0;
+function updTrig(){_cA=Math.cos(lon0*D);_sA=Math.sin(lon0*D);_cP=Math.cos(lat0*D);_sP=Math.sin(lat0*D);}
+
+function baseVec(lat,lng){const φ=lat*D,λ=lng*D;return[ Math.cos(φ)*Math.sin(λ), Math.sin(φ), Math.cos(φ)*Math.cos(λ) ];}
+function rotVec(v){
+  const[bx,by,bz]=v;
+  const x1=bx*_cA+bz*_sA, z1=-bx*_sA+bz*_cA, y1=by;
+  const y2=y1*_cP-z1*_sP, z2=y1*_sP+z1*_cP;
+  return {x:cx0+x1*Rz,y:cy0-y2*Rz,z:z2};
+}
+function project(lat,lng){return rotVec(baseVec(lat,lng));}
+
+function arcPoints(lat1,lng1,lat2,lng2,steps){
+  const a=baseVec(lat1,lng1), b=baseVec(lat2,lng2);
+  let dot=a[0]*b[0]+a[1]*b[1]+a[2]*b[2]; dot=Math.max(-1,Math.min(1,dot));
+  const ω=Math.acos(dot), sw=Math.sin(ω)||1e-6;
+  const lift=0.18+0.30*(ω/Math.PI);
+  const out=[];
+  for(let i=0;i<=steps;i++){
+    const t=i/steps;
+    const s1=Math.sin((1-t)*ω)/sw, s2=Math.sin(t*ω)/sw;
+    let x=s1*a[0]+s2*b[0], y=s1*a[1]+s2*b[1], z=s1*a[2]+s2*b[2];
+    const m=Math.hypot(x,y,z)||1; x/=m;y/=m;z/=m;
+    const r=1+lift*Math.sin(Math.PI*t);
+    out.push([x*r,y*r,z*r]);
+  }
+  return out;
+}
+
+/* ---- FIXED drawLand: no limb-arc, just closePath + rely on clip ---- */
+function drawLand(ring){
+  const pts=ring.map(p=>project(p[0],p[1]));
+  const runs=[]; let cur=[];
+  for(const p of pts){ if(p.z>0){cur.push(p);} else {if(cur.length>1)runs.push(cur);cur=[];} }
+  if(cur.length>1)runs.push(cur);
+  if(!runs.length) return;
+  cx.beginPath();
+  for(const run of runs){
+    cx.moveTo(run[0].x,run[0].y);
+    for(let i=1;i<run.length;i++)cx.lineTo(run[i].x,run[i].y);
+    cx.closePath(); // chord — clip handles the rest
+  }
+  cx.fillStyle='rgba(18,58,66,0.62)';
+  cx.fill();
+  cx.strokeStyle='rgba(0,212,255,0.45)'; cx.lineWidth=1; cx.shadowColor='rgba(0,212,255,0.5)'; cx.shadowBlur=6;
+  for(const run of runs){
+    cx.beginPath(); cx.moveTo(run[0].x,run[0].y);
+    for(let i=1;i<run.length;i++)cx.lineTo(run[i].x,run[i].y);
+    cx.stroke();
+  }
+  cx.shadowBlur=0;
+}
+
+/* ---- NEW: draw diamond hub ---- */
+function drawHub(h){
+  const p=project(h.lat,h.lng);
+  if(p.z<=0) return;
+  const s=3.5;
+  cx.save();
+  cx.translate(p.x,p.y);
+  cx.rotate(Math.PI/4);
+  cx.fillStyle='rgba(0,212,255,0.9)';
+  cx.shadowColor='rgba(0,212,255,0.8)';cx.shadowBlur=8;
+  cx.fillRect(-s/2,-s/2,s,s);
+  cx.restore();
+  cx.shadowBlur=0;
+  cx.fillStyle='rgba(0,212,255,0.85)';cx.font='9px Consolas,monospace';
+  cx.fillText(h.name.toUpperCase(),p.x+6,p.y-4);
+}
+
+/* ---- NEW: draw pulsing oil field ---- */
+function drawField(f){
+  const p=project(f.lat,f.lng);
+  if(p.z<=0) return;
+  const pulse=0.5+0.5*Math.sin(tAnim*2+f.lat);
+  const r=2+f.size*2.5;
+  cx.fillStyle=`rgba(255,159,28,${0.5+pulse*0.5})`;
+  cx.shadowColor='rgba(255,159,28,0.8)';cx.shadowBlur=10;
+  cx.beginPath();cx.arc(p.x,p.y,r,0,7);cx.fill();
+  cx.shadowBlur=0;
+  cx.fillStyle='rgba(255,159,28,0.7)';cx.font='9px Consolas,monospace';
+  cx.fillText(f.name,p.x+5,p.y-5);
+}
+
+/* ---- NEW: draw ocean label ---- */
+function drawOcean(o){
+  const p=project(o.lat,o.lng);
+  if(p.z<=0.15) return; // only when well on front
+  cx.save();
+  cx.globalAlpha=Math.min(1,p.z*1.5)*0.55;
+  cx.fillStyle='rgba(0,212,255,0.55)';
+  cx.font='bold 13px Consolas,monospace';
+  cx.letterSpacing='4px';
+  cx.textAlign='center';
+  cx.fillText(o.name,p.x,p.y);
+  cx.restore();
+}
+
+/* ---- NEW: draw dashed shipping lane ---- */
+function drawLane(pts){
+  cx.save();
+  cx.setLineDash([6,6]);
+  cx.strokeStyle='rgba(0,212,255,0.22)';
+  cx.lineWidth=1;
+  cx.beginPath();
+  let st=false;
+  for(const [la,ln] of pts){
+    const p=project(la,ln);
+    if(p.z>0){if(!st){cx.moveTo(p.x,p.y);st=true;}else cx.lineTo(p.x,p.y);}
+    else st=false;
+  }
+  cx.stroke();
+  cx.restore();
+}
+
+/* ================= RENDER ================= */
+function draw(){
+  tAnim+=0.016;
+  if(autoRot&&!dragging)lon0+=0.18;
+  updTrig(); Rz=R*zoom;
+  cx.clearRect(0,0,W,H);
+
+  // atmosphere halo
+  let g=cx.createRadialGradient(cx0,cy0,R*0.6*zoom,cx0,cy0,R*1.28*zoom);
+  g.addColorStop(0,'rgba(0,212,255,0)');
+  g.addColorStop(.80,'rgba(0,212,255,0.08)');
+  g.addColorStop(.92,'rgba(0,212,255,0.30)');
+  g.addColorStop(1,'rgba(0,212,255,0)');
+  cx.fillStyle=g; cx.beginPath(); cx.arc(cx0,cy0,R*1.28*zoom,0,7); cx.fill();
+
+  cx.save();
+  cx.beginPath(); cx.arc(cx0,cy0,Rz,0,7); cx.clip();
+
+  // ocean
+  let og=cx.createRadialGradient(cx0-R*.3*zoom,cy0-R*.3*zoom,R*.1,cx0,cy0,Rz);
+  og.addColorStop(0,'#102a44'); og.addColorStop(.6,'#0a1a2e'); og.addColorStop(1,'#04080f');
+  cx.fillStyle=og; cx.fillRect(cx0-Rz,cy0-Rz,Rz*2,Rz*2);
+
+  // graticule
+  cx.lineWidth=1; cx.strokeStyle='rgba(0,212,255,0.13)';
+  for(let la=-60;la<=60;la+=30){
+    cx.beginPath();let st=false;
+    for(let ln=-180;ln<=180;ln+=5){const p=project(la,ln);if(p.z>0){if(!st){cx.moveTo(p.x,p.y);st=true;}else cx.lineTo(p.x,p.y);}else st=false;}
+    cx.stroke();
+  }
+  for(let ln=-180;ln<180;ln+=30){
+    cx.beginPath();let st=false;
+    for(let la=-90;la<=90;la+=5){const p=project(la,ln);if(p.z>0){if(!st){cx.moveTo(p.x,p.y);st=true;}else cx.lineTo(p.x,p.y);}else st=false;}
+    cx.stroke();
+  }
+  cx.strokeStyle='rgba(0,212,255,0.26)';cx.lineWidth=1.2;
+  cx.beginPath();let se=false;
+  for(let ln=-180;ln<=180;ln+=4){const p=project(0,ln);if(p.z>0){if(!se){cx.moveTo(p.x,p.y);se=true;}else cx.lineTo(p.x,p.y);}else se=false;}
+  cx.stroke();
+
+  // continents
+  for(const r of LAND) drawLand(r);
+
+  // NEW: shipping lanes
+  for(const lane of LANES) drawLane(lane);
+
+  // NEW: ocean labels (under arcs/beacons)
+  for(const o of OCEANS) drawOcean(o);
+
+  // arcs + ships
+  ARCS.forEach(a=>{
+    const p3=arcPoints(a.s[0],a.s[1],a.e[0],a.e[1],48);
+    const disrupted=(state.multi&&state.drop>10)||(a.cp===state.cp&&state.drop>10);
+    const col=disrupted?'255,59,92':'0,212,255';
+    cx.lineWidth=1.4; cx.strokeStyle=`rgba(${col},${disrupted?0.78:0.5})`;
+    cx.beginPath();let st=false;
+    for(const v of p3){const p=rotVec(v);if(p.z>0){if(!st){cx.moveTo(p.x,p.y);st=true;}else cx.lineTo(p.x,p.y);}else st=false;}
+    cx.stroke();
+    const speed=disrupted?0.0009*Math.max(0.25,1-state.delay/40):0.0022;
+    if(a._t===undefined)a._t=Math.random();
+    a._t=(a._t+speed)%1;
+    const idx=Math.floor(a._t*(p3.length-1));
+    const sp=rotVec(p3[idx]);
+    if(sp.z>0){
+      cx.fillStyle=`rgba(${col},1)`;cx.shadowColor=`rgba(${col},0.9)`;cx.shadowBlur=12;
+      cx.beginPath();cx.arc(sp.x,sp.y,disrupted?3.4:2.6,0,7);cx.fill();cx.shadowBlur=0;
+    }
+  });
+
+  cx.restore(); // end clip
+
+  // NEW: oil fields (after clip so pulsing glow can bleed a bit)
+  for(const f of FIELDS) drawField(f);
+
+  // NEW: hubs
+  for(const h of HUBS) drawHub(h);
+
+  // beacons
+  Object.keys(CP).forEach((k,i)=>{
+    const c=CP[k]; const p=project(c.lat,c.lng);
+    if(p.z<=0) return;
+    const disrupted=(state.multi&&state.drop>10)||(k===state.cp&&state.drop>10);
+    const col=disrupted?'255,59,92':'255,159,28';
+    const ph=((tAnim*0.6+i*0.3)%1);
+    cx.strokeStyle=`rgba(${col},${(1-ph)*0.7})`;cx.lineWidth=1.5;
+    cx.beginPath();cx.arc(p.x,p.y,4+ph*22,0,7);cx.stroke();
+    const h=(6+c.share*60)*zoom;
+    let lg=cx.createLinearGradient(p.x,p.y,p.x,p.y-h);
+    lg.addColorStop(0,`rgba(${col},0.7)`);lg.addColorStop(1,`rgba(${col},0)`);
+    cx.fillStyle=lg;cx.fillRect(p.x-1.2,p.y-h,2.4,h);
+    cx.fillStyle=`rgba(${col},1)`;cx.shadowColor=`rgba(${col},0.9)`;cx.shadowBlur=14;
+    cx.beginPath();cx.arc(p.x,p.y,4.5+Math.sin(tAnim*3+i)*0.8,0,7);cx.fill();cx.shadowBlur=0;
+    cx.fillStyle=`rgba(${col},0.9)`;cx.font='bold 10px Consolas,monospace';
+    cx.fillText(c.name.toUpperCase(),p.x+8,p.y-6);
+  });
+
+  requestAnimationFrame(draw);
+}
+
+/* ================= INTERACTION ================= */
+cv.addEventListener('mousedown',e=>{dragging=true;px=e.clientX;py=e.clientY;});
+window.addEventListener('mouseup',()=>dragging=false);
+window.addEventListener('mousemove',e=>{if(!dragging)return;lon0-=(e.clientX-px)*0.4;lat0=Math.max(-85,Math.min(85,lat0+(e.clientY-py)*0.3));px=e.clientX;py=e.clientY;});
+cv.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.6,Math.min(2.4,zoom-e.deltaY*0.001));},{passive:false});
+cv.addEventListener('click',e=>{
+  const r=cv.getBoundingClientRect();const mx=e.clientX-r.left,my=e.clientY-r.top;
+  let best=null,bd=18;
+  Object.keys(CP).forEach(k=>{const p=project(CP[k].lat,CP[k].lng);if(p.z>0){const d=Math.hypot(p.x-mx,p.y-my);if(d<bd){bd=d;best=k;}}});
+  if(best)focus(best);
+});
+document.getElementById('btn-rot').addEventListener('click',function(){autoRot=!autoRot;this.textContent='AUTO-ROTATE: '+(autoRot?'ON':'OFF');this.classList.toggle('active',autoRot);});
+document.querySelectorAll('.hud-btn[data-cp]').forEach(b=>b.addEventListener('click',()=>focus(b.dataset.cp)));
+
+function focus(k){
+  state.cp=k;document.getElementById('sel-cp').value=k;
+  const tl=CP[k].lng,ta=CP[k].lat;let sl=lon0,sa=lat0,t=0;
+  const step=()=>{t+=0.06;if(t>1)t=1;lon0=sl+(tl-sl)*t;lat0=sa+(ta-sa)*t;if(t<1)requestAnimationFrame(step);};
+  step();recompute();
+}
+
+/* ================= CHART ================= */
+const fc=document.getElementById('fwdChart'),fx=fc.getContext('2d');
+let curve=new Array(30).fill(78.5);
+function drawChart(){
+  const dpr=Math.min(window.devicePixelRatio||1,2);
+  const w=fc.clientWidth,h=fc.clientHeight;
+  fc.width=w*dpr;fc.height=h*dpr;fx.setTransform(dpr,0,0,dpr,0,0);
+  fx.clearRect(0,0,w,h);
+  const padL=34,padR=8,padT=14,padB=18;
+  const min=Math.min(...curve,78.5)*0.985,max=Math.max(...curve,78.5)*1.015;
+  const X=i=>padL+(w-padL-padR)*(i/29);
+  const Y=v=>padT+(h-padT-padB)*(1-(v-min)/((max-min)||1));
+  fx.strokeStyle='rgba(31,43,62,.6)';fx.fillStyle='#8b949e';fx.font='9px Consolas';fx.lineWidth=1;
+  for(let gg=0;gg<=4;gg++){const yy=padT+(h-padT-padB)*gg/4;fx.beginPath();fx.moveTo(padL,yy);fx.lineTo(w-padR,yy);fx.stroke();fx.fillText('$'+(max-(max-min)*gg/4).toFixed(0),2,yy+3);}
+  fx.setLineDash([4,4]);fx.strokeStyle='rgba(0,212,255,.4)';fx.beginPath();fx.moveTo(padL,Y(78.5));fx.lineTo(w-padR,Y(78.5));fx.stroke();fx.setLineDash([]);
+  fx.beginPath();fx.moveTo(X(0),Y(curve[0]));for(let i=1;i<30;i++)fx.lineTo(X(i),Y(curve[i]));fx.lineTo(X(29),h-padB);fx.lineTo(X(0),h-padB);fx.closePath();
+  fx.fillStyle='rgba(255,159,28,.10)';fx.fill();
+  fx.beginPath();fx.moveTo(X(0),Y(curve[0]));for(let i=1;i<30;i++)fx.lineTo(X(i),Y(curve[i]));
+  fx.strokeStyle='#ff9f1c';fx.lineWidth=2;fx.shadowColor='rgba(255,159,28,.6)';fx.shadowBlur=8;fx.stroke();fx.shadowBlur=0;
+  fx.fillStyle='#8b949e';fx.fillText('D+1',padL,h-5);fx.fillText('D+15',(padL+w-padR)/2-10,h-5);fx.fillText('D+30',w-padR-22,h-5);
+  fx.fillStyle='#ff9f1c';fx.fillText('● Brent Forward',padL+2,10);
+  fx.fillStyle='rgba(0,212,255,.7)';fx.fillText('--- Baseline',padL+110,10);
+}
+
+/* ================= MATH ENGINE ================= */
+function recompute(){
+  const c=CP[state.cp],Qi=c.flow,Dc=state.drop/100,t=state.delay,Qspr=state.spr,multi=state.multi?1.35:1;
+  const DqNet=Math.max(0,Qi*Dc-Qspr),sEff=DqNet/100,gamma=1+0.18*Math.log(1+t);
+  const dp=(sEff/state.elasticity)*gamma*multi;
+  const brent=state.baseBrent*(1+dp),wti=state.baseWti*(1+dp*.95),gas=state.baseGas*(1+dp*.55);
+  const ovx=22.4+Math.abs(dp)*60,sig=(ovx/100)/Math.sqrt(252),VaR=100000*1.645*sig;
+  const spot=100000*dp,fut=-(100000*.5)*dp*.85,net=spot+fut,exp=100000*(1-.5*.85);
+  const risk=Math.min(100,Math.round(Math.abs(dp)*200));
+  const rTxt=risk<20?'LOW':risk<50?'MODERATE':risk<80?'HIGH':'CRITICAL';
+  const rCls=risk<20?'up':risk<50?'amber':'down';
+  const tankerCount=Math.round(247*(1-state.drop/200)*(state.multi?0.85:1));
+
+  document.getElementById('t-brent').textContent='$'+brent.toFixed(2);
+  document.getElementById('t-wti').textContent='$'+wti.toFixed(2);
+  document.getElementById('t-gas').textContent='$'+gas.toFixed(2);
+  document.getElementById('t-tankers').textContent=tankerCount;
+  const re=document.getElementById('t-risk');re.textContent=`${rTxt} (${risk}/100)`;re.className=rCls;
+
+  document.getElementById('lbl-share').textContent=(c.share*100).toFixed(1)+'% GLOBAL OIL';
+  document.getElementById('lbl-drop').textContent=state.drop+'%';
+  document.getElementById('lbl-delay').textContent=state.delay+' DAYS';
+  document.getElementById('lbl-spr').textContent=state.spr.toFixed(1)+' mb/d';
+
+  document.getElementById('kpi-dq').textContent=DqNet.toFixed(2);
+  document.getElementById('kpi-gamma').textContent=gamma.toFixed(3);
+  const de=document.getElementById('kpi-dp');de.textContent=(dp>=0?'+':'')+(dp*100).toFixed(2)+'%';de.className='kpi-v '+(dp>=0?'up':'down');
+  document.getElementById('kpi-var').textContent='-$'+VaR.toFixed(0);
+
+  document.getElementById('f-dq').textContent=DqNet.toFixed(2);
+  document.getElementById('f-seff').textContent=sEff.toFixed(4);
+  document.getElementById('f-gamma').textContent=gamma.toFixed(3);
+  document.getElementById('f-dp').textContent=(dp*100).toFixed(2)+'%';
+
+  document.getElementById('h-spot').textContent=(spot>=0?'+$':'-$')+Math.abs(spot).toFixed(0);
+  document.getElementById('h-spot').className=spot>=0?'up':'down';
+  document.getElementById('h-fut').textContent=(fut>=0?'+$':'-$')+Math.abs(fut).toFixed(0);
+  document.getElementById('h-fut').className=fut>=0?'up':'down';
+  document.getElementById('h-net').textContent='$'+exp.toFixed(0);
+  const pe=document.getElementById('h-pnl');pe.textContent=(net>=0?'+$':'-$')+Math.abs(net).toFixed(0);pe.className=net>=0?'up':'down';
+
+  curve=[];for(let i=1;i<=30;i++){const d=Math.exp(-i/12);curve.push(+(78.5*(1+dp*d)).toFixed(2));}
+  drawChart();log(c,DqNet,dp);
+}
+function log(c,dq,dp){
+  const lb=document.getElementById('log-box');
+  const ts=new Date().toISOString().split('T')[1].split('.')[0]+'Z';
+  const d=document.createElement('div');d.style.marginBottom='4px';
+  d.innerHTML=`<span style="color:var(--muted)">[${ts}]</span> <span style="color:var(--cyan)">${c.name}</span>: ΔQ=${dq.toFixed(2)} mb/d, Shock=${(dp*100).toFixed(2)}%`;
+  lb.prepend(d);if(lb.children.length>25)lb.removeChild(lb.lastChild);
+}
+
+/* ================= UI BINDINGS ================= */
+document.getElementById('sel-cp').addEventListener('change',e=>focus(e.target.value));
+document.getElementById('sl-drop').addEventListener('input',e=>{state.drop=+e.target.value;recompute();});
+document.getElementById('sl-delay').addEventListener('input',e=>{state.delay=+e.target.value;recompute();});
+document.getElementById('sl-spr').addEventListener('input',e=>{state.spr=+e.target.value;recompute();});
+document.getElementById('chk-multi').addEventListener('change',e=>{state.multi=e.target.checked;recompute();});
+document.querySelectorAll('.presets button').forEach(b=>b.addEventListener('click',()=>{
+  const p=PRESETS[b.dataset.preset];
+  state.cp=p.cp;state.drop=p.drop;state.delay=p.delay;state.spr=p.spr;state.multi=p.multi;
+  document.getElementById('sel-cp').value=p.cp;
+  document.getElementById('sl-drop').value=p.drop;
+  document.getElementById('sl-delay').value=p.delay;
+  document.getElementById('sl-spr').value=p.spr;
+  document.getElementById('chk-multi').checked=p.multi;
+  focus(p.cp);
+}));
+
+/* ================= BOOT ================= */
+try{ resize(); draw(); }catch(e){ console.warn('Globe init failed:',e); wrap.innerHTML='<div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--muted);font-family:var(--mono);font-size:12px">3D VIEW UNAVAILABLE — HUD & PRICING ENGINE FULLY OPERATIONAL</div>'; }
+try{ drawChart(); }catch(e){ console.warn('Chart init failed:',e); }
+recompute();
+</script>
+</body>
+</html>
